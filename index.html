@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Mie Hotplat Gacor</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f8; margin: 0; padding: 12px; }
+    .box { background: #fff; padding: 15px; border-radius: 8px; max-width: 720px; margin: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    input, select, button { width: 100%; padding: 9px; margin: 5px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
+    button { background: #007bff; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    .jam-banner { background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 8px 10px; border-radius: 5px; font-size: 13px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .jam-banner button { width: auto; padding: 4px 8px; margin: 0; background: #856404; font-size: 11px; }
+    .jam-edit { background: #f8f9fa; padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; }
+    .tab { display: flex; gap: 5px; margin-bottom: 12px; }
+    .tab button { background: #ddd; color: #000; font-size: 13px; padding: 8px 4px; }
+    .tab button.on { background: #007bff; color: #fff; }
+    .grup { display: flex; gap: 6px; margin: 8px 0; }
+    .grup-jam { display: flex; gap: 8px; }
+    .grup-jam div { flex: 1; }
+    .grup-jam small { font-size: 11px; color: #555; font-weight: bold; }
+    .wa { background: #25D366; } .xl { background: #198754; }
+    .del { background: #dc3545; padding: 4px 8px; width: auto; font-size: 12px; }
+    .plg { background: #0d6efd; padding: 4px 8px; width: auto; font-size: 12px; margin-right: 4px; }
+    .mini { width: 26px; height: 26px; padding: 0; display: inline-block; }
+    .info { background: #e9f5ff; padding: 10px; border-left: 4px solid #007bff; margin: 10px 0; }
+    .qris { border: 2px dashed #007bff; padding: 10px; text-align: center; margin: 8px 0; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #ddd; padding: 7px; text-align: left; white-space: nowrap; }
+    th { background: #007bff; color: #fff; }
+    .hide { display: none; }
+    .menu-box { background: #eef2ff; padding: 8px; border-radius: 6px; border: 1px solid #c7d2fe; margin-bottom: 6px; }
+    .status-sync { font-size: 11px; color: #198754; text-align: right; margin-bottom: 6px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <div id="syncInfo" class="status-sync">🟢 Terhubung ke Database Cloud</div>
+
+  <!-- INFO JAM OPERASIONAL -->
+  <div class="jam-banner">
+    <span>🕒 <b id="teksJam">Jam Operasional: 08:00 - 21:00 WIB</b></span>
+    <button onclick="bukaEditJam()">Ubah</button>
+  </div>
+  <div id="boxEditJam" class="jam-edit hide">
+    <small>Atur Jam Buka & Tutup Toko:</small>
+    <input id="inputJam" placeholder="Contoh: Senin - Minggu, 09:00 - 22:00 WIB">
+    <button onclick="simpanJam()" style="background:#198754;">Simpan Jam</button>
+  </div>
+
+  <div class="tab">
+    <button id="b1" class="on" onclick="tab(1)">Stok & Kasir</button>
+    <button id="b3" onclick="tab(3)">Daftar Menu</button>
+    <button id="b2" style="background:#ddd;color:#000;" onclick="tab(2)">Absensi</button>
+  </div>
+
+  <!-- TAB 1: KASIR -->
+  <div id="p1">
+    <div class="menu-box">
+      <small style="font-weight:bold; color:#1e40af;">Pilih Cepat dari Daftar Menu:</small>
+      <select id="pilihMenu" onchange="isiOtomatisMenu()">
+        <option value="">-- Memuat Daftar Menu... --</option>
+      </select>
+    </div>
+
+    <input id="nama" placeholder="Nama Barang">
+    <input id="stok" type="number" placeholder="Jumlah">
+    <input id="harga" type="number" placeholder="Harga Satuan">
+    <select id="bayar" onchange="qris()">
+      <option value="Cash">Cash</option>
+      <option value="QRIS">QRIS</option>
+      <option value="Bank">Transfer Bank</option>
+    </select>
+    <div id="boxQris" class="qris hide">
+      <b>Scan QRIS Pembayaran</b><br>
+      <img src="qris.jpg" alt="QRIS Toko" style="width:180px; margin-top:8px; border-radius:6px; border:1px solid #ccc;">
+    </div>
+    <button id="btnSimpanTx" onclick="addBrg()">+ Simpan Transaksi</button>
+
+    <div class="info">
+      <b id="totAll">Total: Rp 0</b><br>
+      <small id="totSub">Cash: Rp 0 | QRIS: Rp 0 | Bank: Rp 0</small>
+    </div>
+
+    <div class="grup">
+      <button class="wa" onclick="waBrg()">Kirim WA</button>
+      <button class="xl" onclick="xlBrg()">Unduh Excel</button>
+    </div>
+    <input id="cari" onkeyup="drawBrg()" placeholder="Cari barang / metode bayar...">
+    <div class="scroll">
+      <table><thead><tr><th>Barang</th><th>Jml</th><th>Harga</th><th>Bayar</th><th>Subtotal</th><th>Aksi</th></tr></thead><tbody id="tb1"></tbody></table>
+    </div>
+  </div>
+
+  <!-- TAB 3: DAFTAR MENU -->
+  <div id="p3" class="hide">
+    <div class="info" style="margin-top:0;">
+      <b>Tambah Daftar Menu / Produk Toko</b><br>
+      <small>Menu yang disimpan otomatis sinkron ke HP Kasir & Owner.</small>
+    </div>
+    <input id="menuNama" placeholder="Nama Menu / Produk (Contoh: Mie Hotplat Gacor)">
+    <input id="menuHarga" type="number" placeholder="Harga Satuan (Contoh: 15000)">
+    <button onclick="addMenu()" style="background:#198754;">+ Simpan ke Daftar Menu</button>
+
+    <div class="scroll" style="margin-top:12px;">
+      <table>
+        <thead><tr><th>No</th><th>Nama Menu / Produk</th><th>Harga Satuan</th><th>Aksi</th></tr></thead>
+        <tbody id="tb3"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: ABSENSI -->
+  <div id="p2" class="hide">
+    <input id="karyawan" placeholder="Nama Karyawan">
+    <input id="tgl" type="date">
+    <select id="stat">
+      <option value="Hadir">Hadir</option>
+      <option value="Izin">Izin</option>
+      <option value="Libur">Libur</option>
+    </select>
+
+    <div class="grup-jam">
+      <div>
+        <small>Jam Masuk:</small>
+        <input id="jamMasuk" type="time">
+      </div>
+      <div>
+        <small>Jam Pulang (Opsional saat datang):</small>
+        <input id="jamPulang" type="time">
+      </div>
+    </div>
+
+    <input id="ket" placeholder="Catatan (Shift / Alasan)">
+    <button onclick="addAbs()">+ Simpan Absensi</button>
+
+    <div class="info" style="background:#f0fff4;border-color:#198754">
+      <select id="periode" onchange="drawAbs()">
+        <option value="bulan">Laporan Bulan Ini (1 Bulan)</option>
+        <option value="minggu">Laporan Mingguan (7 Hari)</option>
+        <option value="semua">Semua Riwayat</option>
+      </select>
+      <b id="rekap">Hadir: 0 | Izin: 0 | Libur: 0</b>
+    </div>
+
+    <div class="grup">
+      <button class="wa" onclick="waAbs()">Kirim WA Absen</button>
+      <button class="xl" onclick="xlAbs()">Excel Absen</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Catatan</th><th>Aksi</th></tr></thead>
+        <tbody id="tb2"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const SB_URL = "https://supabase.co";
+const SB_KEY = "sb_publishable__OlLe7SqZ5AtRnA7vbSTkg_nPtJAi_S";
+const HEADERS = {
+  "apikey": SB_KEY,
+  "Authorization": "Bearer " + SB_KEY,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
+};
+
+let brg = [], abs = [], menuList = [], jamOps = localStorage.getItem("jamOpsAdmin") || "08:00 - 21:00 WIB";
+document.getElementById("teksJam").innerText = "Jam Operasional: " + jamOps;
+
+async function sbFetch(table, method = "GET", body = null, query = "") {
+  document.getElementById("syncInfo").innerText = "⏳ Menyinkronkan data...";
+  try {
+    const opt = { method, headers: HEADERS };
+    if (body) opt.body = JSON.stringify(body);
+    const res = await fetch(`${SB_URL}/${table}${query}`, opt);
+    document.getElementById("syncInfo").innerText = "🟢 Terhubung ke Database Cloud";
+    if (!res.ok) throw new Error(await res.text());
+    return method === "DELETE" ? true : await res.json();
+  } catch (err) {
+    document.getElementById("syncInfo").innerText = "🔴 Gagal koneksi internet";
+    console.error(err);
+    return null;
+  }
+}
+
+async function muatSemuaData() {
+  const [mData, tData, aData] = await Promise.all([
+    sbFetch("menu_toko", "GET", null, "?order=id.asc"),
+    sbFetch("transaksi_toko", "GET", null, "?order=id.desc"),
+    sbFetch("absensi_toko", "GET", null, "?order=id.desc")
+  ]);
+  if (mData) { menuList = mData; updateDropdownMenu(); drawMenu(); }
+  if (tData) { brg = tData; drawBrg(); }
+  if (aData) { abs = aData; drawAbs(); }
+}
+
+function jamSekarang() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function isiWaktuOtomatis() {
+  const d = new Date();
+  document.getElementById("tgl").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  document.getElementById("jamMasuk").value = jamSekarang();
+  document.getElementById("jamPulang").value = "";
+}
+
+function bukaEditJam() {
+  const box = document.getElementById("boxEditJam");
+  box.className = box.className.includes("hide") ? "jam-edit" : "jam-edit hide";
+  document.getElementById("inputJam").value = jamOps;
+}
+
+function simpanJam() {
+  const val = document.getElementById("inputJam").value.trim();
+  if (!val) return alert("Isi jam operasional!");
+  jamOps = val;
+  localStorage.setItem("jamOpsAdmin", jamOps);
+  document.getElementById("teksJam").innerText = "Jam Operasional: " + jamOps;
+  document.getElementById("boxEditJam").className = "jam-edit hide";
+}
+
+const rp = n => "Rp " + Number(n).toLocaleString("id-ID");
+
+function tab(n) {
+  document.getElementById("p1").className = n === 1 ? "" : "hide";
+  document.getElementById("p2").className = n === 2 ? "" : "hide";
+  
