@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Dashboard - Mie Hotplat Gacor</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 12px; }
+    .box { background: #1e293b; padding: 15px; border-radius: 10px; max-width: 720px; margin: auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 10px; margin-bottom: 12px; }
+    .header h2 { margin: 0; font-size: 16px; color: #38bdf8; }
+    .btn-refresh { background: #0284c7; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .card { background: #0f172a; padding: 12px; border-radius: 8px; border-left: 4px solid #38bdf8; }
+    .card small { color: #94a3b8; font-size: 11px; display: block; }
+    .card b { font-size: 16px; color: #fff; margin-top: 4px; display: block; }
+    .tab { display: flex; gap: 5px; margin-bottom: 12px; }
+    .tab button { flex: 1; padding: 9px; border: none; border-radius: 6px; font-weight: bold; background: #334155; color: #cbd5e1; cursor: pointer; }
+    .tab button.on { background: #38bdf8; color: #0f172a; }
+    input, button.act { width: 100%; padding: 9px; margin: 5px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
+    button.act { background: #10b981; border: none; font-weight: bold; color: #0f172a; cursor: pointer; }
+    .del { background: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; font-size: 11px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { border: 1px solid #334155; padding: 8px; text-align: left; white-space: nowrap; }
+    th { background: #0284c7; color: white; }
+    .hide { display: none; }
+    .xl { background: #10b981; color: #0f172a; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; width: 100%; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <div class="header">
+    <h2>👑 Pantauan Owner (Real-Time)</h2>
+    <button class="btn-refresh" onclick="muatOwner()">🔄 Refresh Data</button>
+  </div>
+
+  <!-- RINGKASAN OMZET -->
+  <div class="cards">
+    <div class="card" style="border-color:#10b981;">
+      <small>Total Omzet Masuk</small>
+      <b id="owTotal">Rp 0</b>
+    </div>
+    <div class="card" style="border-color:#f59e0b;">
+      <small>Cash / Tunai</small>
+      <b id="owCash">Rp 0</b>
+    </div>
+    <div class="card" style="border-color:#38bdf8;">
+      <small>QRIS</small>
+      <b id="owQris">Rp 0</b>
+    </div>
+    <div class="card" style="border-color:#a855f7;">
+      <small>Transfer Bank</small>
+      <b id="owBank">Rp 0</b>
+    </div>
+  </div>
+
+  <div class="tab">
+    <button id="ob1" class="on" onclick="tabOwner(1)">Laporan Kasir</button>
+    <button id="ob2" onclick="tabOwner(2)">Absensi Tim</button>
+    <button id="ob3" onclick="tabOwner(3)">Atur Menu</button>
+  </div>
+
+  <!-- TAB 1: LAPORAN KASIR -->
+  <div id="op1">
+    <input id="cariOw" onkeyup="drawOwBrg()" placeholder="Cari transaksi / metode bayar...">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Waktu</th><th>Barang</th><th>Jml</th><th>Harga</th><th>Metode</th><th>Subtotal</th></tr></thead>
+        <tbody id="tbOw1"></tbody>
+      </table>
+    </div>
+    <button class="xl" onclick="xlOwBrg()">📥 Unduh Laporan Keuangan (Excel)</button>
+  </div>
+
+  <!-- TAB 2: ABSENSI -->
+  <div id="op2" class="hide">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Catatan</th></tr></thead>
+        <tbody id="tbOw2"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: ATUR MENU -->
+  <div id="op3" class="hide">
+    <input id="owMenuNama" placeholder="Tambah Nama Menu Baru">
+    <input id="owMenuHarga" type="number" placeholder="Harga Menu (Rp)">
+    <button class="act" onclick="addOwMenu()">+ Tambah Menu ke Kasir</button>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>No</th><th>Nama Menu</th><th>Harga</th><th>Aksi</th></tr></thead>
+        <tbody id="tbOw3"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const SB_URL = "https://supabase.co";
+const SB_KEY = "sb_publishable__OlLe7SqZ5AtRnA7vbSTkg_nPtJAi_S";
+const HEADERS = {
+  "apikey": SB_KEY,
+  "Authorization": "Bearer " + SB_KEY,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
+};
+
+let brg = [], abs = [], menuList = [];
+const rp = n => "Rp " + Number(n).toLocaleString("id-ID");
+
+async function sbFetch(table, method = "GET", body = null, query = "") {
+  const opt = { method, headers: HEADERS };
+  if (body) opt.body = JSON.stringify(body);
+  const res = await fetch(`${SB_URL}/${table}${query}`, opt);
+  return method === "DELETE" ? true : await res.json();
+}
+
+async function muatOwner() {
+  const [mData, tData, aData] = await Promise.all([
+    sbFetch("menu_toko", "GET", null, "?order=id.asc"),
+    sbFetch("transaksi_toko", "GET", null, "?order=id.desc"),
+    sbFetch("absensi_toko", "GET", null, "?order=id.desc")
+  ]);
+  if (mData) { menuList = mData; drawOwMenu(); }
+  if (tData) { brg = tData; drawOwBrg(); }
+  if (aData) { abs = aData; drawOwAbs(); }
+}
+
+function tabOwner(n) {
+  document.getElementById("op1").className = n === 1 ? "" : "hide";
+  document.getElementById("op2").className = n === 2 ? "" : "hide";
+  document.getElementById("op3").className = n === 3 ? "" : "hide";
+  document.getElementById("ob1").className = n === 1 ? "on" : "";
+  document.getElementById("ob2").className = n === 2 ? "on" : "";
+  document.getElementById("ob3").className = n === 3 ? "on" : "";
+  muatOwner();
+}
+
+function drawOwBrg() {
+  let h = "", all = 0, c = 0, q = 0, b = 0;
+  const k = document.getElementById("cariOw").value.toLowerCase();
+  brg.forEach(d => {
+    const m = d.metode || "Cash", s = d.stok * d.harga;
+    all += s;
+    if (m === "Cash") c += s; else if (m === "QRIS") q += s; else b += s;
+    if (d.nama.toLowerCase().includes(k) || m.toLowerCase().includes(k)) {
+      const tgl = d.created_at ? new Date(d.created_at).toLocaleString("id-ID", {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : "-";
+      h += `<tr><td>${tgl}</td><td><b>${d.nama}</b></td><td>${d.stok}</td><td>${rp(d.harga)}</td><td>${m}</td><td><b>${rp(s)}</b></td></tr>`;
+    }
+  });
+  document.getElementById("tbOw1").innerHTML = h || `<tr><td colspan="6" style="text-align:center;">Belum ada transaksi.</td></tr>`;
+  document.getElementById("owTotal").innerText = rp(all);
+  document.getElementById("owCash").innerText = rp(c);
+  document.getElementById("owQris").innerText = rp(q);
+  document.getElementById("owBank").innerText = rp(b);
+}
+
+function drawOwAbs() {
+  let h = "";
+  abs.forEach(d => {
+    h += `<tr><td>${d.tgl}</td><td><b>${d.nama}</b></td><td>${d.status}</td><td>${d.masuk||"-"}</td><td>${d.pulang||"-"}</td><td>${d.ket||"-"}</td></tr>`;
+  });
+  document.getElementById("tbOw2").innerHTML = h || `<tr><td colspan="6" style="text-align:center;">Belum ada absensi.</td></tr>`;
+}
+
+function drawOwMenu() {
+  let h = "";
+  menuList.forEach((m, i) => {
+    h += `<tr><td>${i+1}</td><td>${m.nama}</td><td>${rp(m.harga)}</td><td><button class="del" onclick="delOwMenu(${m.id})">Hapus</button></td></tr>`;
+  });
+  document.getElementById("tbOw3").innerHTML = h || `<tr><td colspan="4" style="text-align:center;">Belum ada menu.</td></tr>`;
+}
+
+async function addOwMenu() {
+  const nama = document.getElementById("owMenuNama").value.trim();
+  const harga = +document.getElementById("owMenuHarga").value;
+  if (!nama || harga <= 0) return alert("Isi nama menu & harga!");
+  await sbFetch("menu_toko", "POST", { nama, harga });
+  document.getElementById("owMenuNama").value = document.getElementById("owMenuHarga").value = "";
+  muatOwner();
+  alert("Menu ditambahkan dan langsung muncul di HP Admin!");
+}
+
+async function delOwMenu(id) {
+  if (confirm("Hapus menu ini dari kasir?")) {
+    await sbFetch("menu_toko", "DELETE", null, `?id=eq.${id}`);
+    muatOwner();
+  }
+}
+
+function xlOwBrg() {
+  let c = "No,Barang,Jumlah,Harga,Metode,Subtotal\n" + brg.map((d, i) => `${i+1},"${d.nama}",${d.stok},${d.harga},"${d.metode||"Cash"}",${d.stok*d.harga}`).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([c], { type: "text/csv" }));
+  a.download = "Laporan_Owner.csv"; a.click();
+}
+
+muatOwner();
+</script>
+</body>
+</html>
